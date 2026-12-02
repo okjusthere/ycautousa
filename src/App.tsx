@@ -1932,7 +1932,7 @@ function AdminVehiclesPage() {
           <option value="">All statuses</option>
           <option value="available">Available</option>
           <option value="pending">Pending</option>
-          <option value="sold">Sold</option>
+          <option value="sold">Sold (archived)</option>
           <option value="draft">Draft</option>
           <option value="hidden">Hidden</option>
         </select>
@@ -1967,7 +1967,7 @@ function AdminVehiclesPage() {
           >
             <option value="available">Mark available</option>
             <option value="pending">Mark pending</option>
-            <option value="sold">Mark sold</option>
+            <option value="sold">Mark sold & archive</option>
             <option value="hidden">Hide</option>
           </select>
           <button
@@ -2055,7 +2055,7 @@ function AdminVehiclesPage() {
                   >
                     <option value="available">Available</option>
                     <option value="pending">Pending</option>
-                    <option value="sold">Sold</option>
+                    <option value="sold">Sold (archived)</option>
                     <option value="draft">Draft</option>
                     <option value="hidden">Hidden</option>
                   </select>
@@ -2100,15 +2100,18 @@ function AdminVehiclesPage() {
                     >
                       <Icon name="edit" size={17} />
                     </Link>
-                    <Link
-                      className="icon-button"
-                      to={`/inventory/${vehicle.slug}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      aria-label={`Preview ${vehicle.title}`}
-                    >
-                      <Icon name="external" size={16} />
-                    </Link>
+                    {(vehicle.status === "available" ||
+                      vehicle.status === "pending") && (
+                      <Link
+                        className="icon-button"
+                        to={`/inventory/${vehicle.slug}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        aria-label={`Preview ${vehicle.title}`}
+                      >
+                        <Icon name="external" size={16} />
+                      </Link>
+                    )}
                     <button
                       className="icon-button"
                       onClick={() => duplicateVehicle(vehicle)}
@@ -2253,9 +2256,9 @@ const PUBLISHING_OPTIONS: Array<{
   },
   {
     value: "sold",
-    label: "Sold",
-    description: "Still visible as sold so existing links keep working.",
-    isPublic: true,
+    label: "Sold (archived)",
+    description: "Archived in admin. No longer shown on the public website.",
+    isPublic: false,
   },
   {
     value: "hidden",
@@ -2548,7 +2551,9 @@ function AdminVehicleEditorPage() {
           ? "Draft saved."
           : targetStatus === "available"
             ? "Listing is live and available."
-            : `Listing saved as ${targetStatus}.`,
+            : targetStatus === "sold"
+              ? "Vehicle sold and archived. Removed from the public website."
+              : `Listing saved as ${targetStatus}.`,
       );
       if (result.vehicle?.slug) setPreviewSlug(result.vehicle.slug);
       if (isNew && result.id)
@@ -2894,18 +2899,18 @@ function AdminVehicleEditorPage() {
           <h1>{isNew ? "Add a vehicle." : "Tune the details."}</h1>
         </div>
         <div className="editor-actions">
-          <Link
-            className="button button--ghost"
-            to={
-              isNew || !previewSlug
-                ? "/admin/vehicles"
-                : `/inventory/${previewSlug}`
-            }
-            target="_blank"
-            rel="noreferrer"
-          >
-            <Icon name="external" size={16} /> Preview
-          </Link>
+          {!isNew &&
+            previewSlug &&
+            (state.status === "available" || state.status === "pending") && (
+              <Link
+                className="button button--ghost"
+                to={`/inventory/${previewSlug}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <Icon name="external" size={16} /> Preview
+              </Link>
+            )}
           <button
             className="button button--dark"
             disabled={photosDisabled}

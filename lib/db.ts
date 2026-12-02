@@ -243,7 +243,7 @@ export async function getVehicleById(
 ): Promise<Vehicle | null> {
   const sql = includeHidden
     ? "SELECT * FROM vehicles WHERE id = ? AND deleted_at IS NULL LIMIT 1"
-    : "SELECT * FROM vehicles WHERE id = ? AND deleted_at IS NULL AND status NOT IN ('draft','hidden') LIMIT 1";
+    : "SELECT * FROM vehicles WHERE id = ? AND deleted_at IS NULL AND status IN ('available','pending') LIMIT 1";
   const row = await db.prepare(sql).bind(id).first<VehicleRow>();
   return row ? rowToVehicle(row, await listImages(db, id)) : null;
 }
@@ -255,7 +255,7 @@ export async function getVehicleBySlug(
 ): Promise<Vehicle | null> {
   const sql = includeHidden
     ? "SELECT * FROM vehicles WHERE slug = ? AND deleted_at IS NULL LIMIT 1"
-    : "SELECT * FROM vehicles WHERE slug = ? AND deleted_at IS NULL AND status NOT IN ('draft','hidden') LIMIT 1";
+    : "SELECT * FROM vehicles WHERE slug = ? AND deleted_at IS NULL AND status IN ('available','pending') LIMIT 1";
   const row = await db.prepare(sql).bind(slug).first<VehicleRow>();
   return row ? rowToVehicle(row, await listImages(db, String(row.id))) : null;
 }
@@ -266,7 +266,7 @@ function publicWhere(filters: InventoryFilters): {
 } {
   const clauses = [
     "v.deleted_at IS NULL",
-    "v.status IN ('available','pending','sold')",
+    "v.status IN ('available','pending')",
   ];
   const params: unknown[] = [];
   if (filters.make) {
@@ -1046,7 +1046,7 @@ export async function listSitemapVehicles(
 ): Promise<Array<Pick<Vehicle, "slug" | "updatedAt">>> {
   const rows = await db
     .prepare(
-      "SELECT slug,updated_at FROM vehicles WHERE status IN ('available','pending','sold') AND deleted_at IS NULL ORDER BY updated_at DESC",
+      "SELECT slug,updated_at FROM vehicles WHERE status IN ('available','pending') AND deleted_at IS NULL ORDER BY updated_at DESC",
     )
     .all<{ slug: string; updated_at: string }>();
   return rows.results.map((row) => ({

@@ -11,6 +11,7 @@ const presets: VehicleSellingPoint[] = [
   { zh: "低里程", en: "Low mileage" },
   { zh: "新到店", en: "Just arrived" },
   { zh: "一手车", en: "One owner" },
+  { zh: "特价车", en: "Special offer" },
 ];
 
 export function VehicleSellingPointsEditor({
@@ -48,7 +49,7 @@ export function VehicleSellingPointsEditor({
       </p>
       {sold && (
         <p className="selling-points-editor-note">
-          这辆车已售，卖点标签会保留，但不会在网站上显示。
+          这辆车已售并存档，车辆和卖点标签仅在后台保留，不会在网站上显示。
         </p>
       )}
       <div className="selling-point-presets" aria-label="常用卖点标签">

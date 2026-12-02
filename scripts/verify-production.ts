@@ -27,7 +27,7 @@ const vehicleSchema = z.object({
   id: z.string().min(1),
   slug: z.string().min(1),
   title: z.string().min(1),
-  status: z.enum(["available", "pending", "sold"]),
+  status: z.enum(["available", "pending"]),
 });
 const makesSchema = z.array(
   z.object({ make: z.string(), count: z.number().int().nonnegative() }),

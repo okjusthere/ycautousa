@@ -54,7 +54,9 @@ export async function getHome(): Promise<{
     if (!canUseLocalDemo()) throw error;
     return {
       settings: demoSettings,
-      featured: demoVehicles.filter((vehicle) => vehicle.featured),
+      featured: demoVehicles.filter(
+        (vehicle) => vehicle.featured && vehicle.status === "available",
+      ),
       makes: makeCounts(demoVehicles),
     };
   }
@@ -71,7 +73,8 @@ export async function getInventory(query = ""): Promise<InventoryResponse> {
     if (!canUseLocalDemo()) throw error;
     const params = new URLSearchParams(query);
     let rows = demoVehicles.filter(
-      (vehicle) => vehicle.status !== "draft" && vehicle.status !== "hidden",
+      (vehicle) =>
+        vehicle.status === "available" || vehicle.status === "pending",
     );
     const text = (key: string) => params.get(key)?.toLowerCase() || "";
     if (text("make"))
@@ -155,7 +158,11 @@ export async function getVehicle(
   } catch (error) {
     if (!canUseLocalDemo()) throw error;
     const found = demoVehicles.find(
-      (vehicle) => vehicle.slug === slug || vehicle.id === slug,
+      (vehicle) =>
+        (vehicle.slug === slug || vehicle.id === slug) &&
+        (admin ||
+          vehicle.status === "available" ||
+          vehicle.status === "pending"),
     );
     if (!found) throw new Error("Vehicle not found");
     return found;

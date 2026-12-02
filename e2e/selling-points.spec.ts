@@ -3,7 +3,7 @@ import type { Vehicle } from "../lib/types";
 import { demoSettings, demoVehicles } from "../src/demo";
 
 const sellingPoints = [
-  { zh: "低首付", en: "Low down payment" },
+  { zh: "特价车", en: "Special offer" },
   { zh: "低里程", en: "Low mileage" },
 ];
 
@@ -16,13 +16,7 @@ function requireLocalServer(baseURL: string | undefined): string {
 }
 
 async function mockInventory(page: Page) {
-  const statuses: Vehicle["status"][] = [
-    "available",
-    "pending",
-    "sold",
-    "draft",
-    "hidden",
-  ];
+  const statuses: Vehicle["status"][] = ["available", "pending"];
   const vehicles = statuses.map((status) => ({
     ...demoVehicles[0],
     id: `selling-point-${status}`,
@@ -89,10 +83,10 @@ test.describe("vehicle selling points", () => {
       await expect(
         page.getByRole("heading", { name: "卖点标签 / Selling points" }),
       ).toBeVisible();
-      await page.getByRole("button", { name: "低首付", exact: true }).click();
+      await page.getByRole("button", { name: "特价车", exact: true }).click();
       await page.getByRole("button", { name: "低里程", exact: true }).click();
       await expect(page.getByLabel("标签 1 中文", { exact: true })).toHaveValue(
-        "低首付",
+        "特价车",
       );
       await expect(
         page.getByLabel("标签 2 English", { exact: true }),
@@ -101,14 +95,14 @@ test.describe("vehicle selling points", () => {
         page.getByRole("button", { name: "添加自定义标签", exact: true }),
       ).toBeDisabled();
       await expect(
-        page.getByRole("button", { name: "低首付", exact: true }),
+        page.getByRole("button", { name: "特价车", exact: true }),
       ).toBeDisabled();
 
       await save();
       await expect(page).toHaveURL(/\/admin\/vehicles\/(?!new)[^/]+$/);
       await page.reload();
       await expect(page.getByLabel("标签 1 中文", { exact: true })).toHaveValue(
-        "低首付",
+        "特价车",
       );
       await expect(page.getByLabel("标签 2 中文", { exact: true })).toHaveValue(
         "低里程",
@@ -158,7 +152,7 @@ test.describe("vehicle selling points", () => {
     }
   });
 
-  test("public cards localize labels with fallback and keep sold status without selling points", async ({
+  test("public cards localize the special offer label with fallback", async ({
     page,
   }) => {
     await mockInventory(page);
@@ -172,7 +166,7 @@ test.describe("vehicle selling points", () => {
       });
     await expect(
       card("available").locator(".vehicle-selling-points"),
-    ).toContainText("低首付");
+    ).toContainText("特价车");
     await expect(
       card("available").locator(".vehicle-selling-points"),
     ).toContainText("单一车主");
@@ -180,11 +174,8 @@ test.describe("vehicle selling points", () => {
       card("pending").locator(".vehicle-selling-points"),
     ).toContainText("Low mileage");
     await expect(card("pending").locator(".status-pill")).toBeVisible();
-    await expect(card("sold").locator(".status-pill")).toHaveText("已售");
     for (const status of ["sold", "draft", "hidden"] as const)
-      await expect(card(status).locator(".vehicle-selling-points")).toHaveCount(
-        0,
-      );
+      await expect(card(status)).toHaveCount(0);
 
     const menu = page.getByRole("button", { name: "打开菜单" });
     if (await menu.isVisible()) await menu.click();
@@ -192,11 +183,11 @@ test.describe("vehicle selling points", () => {
     await expect(page).toHaveURL(/\/inventory$/);
     await expect(
       card("available").locator(".vehicle-selling-points"),
-    ).toContainText("Low down payment");
+    ).toContainText("Special offer");
     await expect(
       card("available").locator(".vehicle-selling-points"),
     ).toContainText("单一车主");
-    await expect(card("sold").locator(".status-pill")).toHaveText("Sold");
+    await expect(card("sold")).toHaveCount(0);
 
     await page.setViewportSize({ width: 320, height: 740 });
     for (const status of ["available", "pending"] as const) {

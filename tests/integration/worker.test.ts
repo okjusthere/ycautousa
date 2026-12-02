@@ -266,7 +266,7 @@ describe("Worker API integration", () => {
     expect(recreate.status).toBe(201);
   });
 
-  it("keeps sold pages public and persists leads before email failures", async () => {
+  it("archives sold vehicles privately, preserves their leads, and supports relisting", async () => {
     const create = await handleRequest(
       new Request("http://localhost:5173/api/admin/vehicles", {
         method: "POST",
@@ -274,7 +274,7 @@ describe("Worker API integration", () => {
         body: JSON.stringify({
           title: "2020 Honda Civic",
           status: "available",
-          featured: false,
+          featured: true,
           year: 2020,
           make: "Honda",
           model: "Civic",
@@ -328,7 +328,67 @@ describe("Worker API integration", () => {
       new Request(`http://localhost:5173/api/vehicles/${slug}`),
       env,
     );
-    expect(publicVehicle.status).toBe(200);
+    expect(publicVehicle.status).toBe(404);
+    const home = await handleRequest(
+      new Request("http://localhost:5173/api/public/home"),
+      env,
+    );
+    expect(await home.json()).toMatchObject({ featured: [], makes: [] });
+    for (const path of [`/inventory/${slug}`, `/zh/inventory/${slug}`]) {
+      const response = await handleRequest(
+        new Request(`http://localhost:5173${path}`),
+        env,
+      );
+      expect(response.status).toBe(404);
+      expect(await response.text()).not.toContain("2020 Honda Civic");
+    }
+    for (const query of ["", "?make=Honda", "?status=sold"]) {
+      const inventory = await handleRequest(
+        new Request(`http://localhost:5173/api/inventory${query}`),
+        env,
+      );
+      expect(await inventory.json()).toMatchObject({ vehicles: [], total: 0 });
+    }
+    const archive = await handleRequest(
+      new Request("http://localhost:5173/api/admin/vehicles?status=sold"),
+      env,
+    );
+    expect(await archive.json()).toMatchObject({
+      total: 1,
+      vehicles: [{ id, slug, status: "sold", title: "2020 Honda Civic" }],
+    });
+    const archivedDetail = await handleRequest(
+      new Request(`http://localhost:5173/api/admin/vehicles/${id}`),
+      env,
+    );
+    expect(archivedDetail.status).toBe(200);
+    expect(await archivedDetail.json()).toMatchObject({
+      vehicle: { id, status: "sold", priceCents: 1899000, mileage: 45000 },
+    });
+    expect(
+      await env.DB.prepare(
+        "SELECT COUNT(*) AS count FROM leads WHERE vehicle_id=?",
+      )
+        .bind(id)
+        .first(),
+    ).toEqual({ count: 1 });
+    const relisted = await handleRequest(
+      new Request(`http://localhost:5173/api/admin/vehicles/${id}/status`, {
+        method: "POST",
+        headers: adminHeaders,
+        body: JSON.stringify({ status: "available" }),
+      }),
+      env,
+    );
+    expect(relisted.status).toBe(200);
+    const restored = await handleRequest(
+      new Request(`http://localhost:5173/api/vehicles/${slug}`),
+      env,
+    );
+    expect(restored.status).toBe(200);
+    expect(await restored.json()).toMatchObject({
+      vehicle: { id, status: "available" },
+    });
   });
 
   it("uses injected NHTSA response and caches the normalized result", async () => {
@@ -528,7 +588,7 @@ describe("Worker API integration", () => {
     );
   });
 
-  it("keeps sold records in the sitemap but excludes drafts", async () => {
+  it("excludes archived sold records and drafts from both language sitemaps", async () => {
     const create = async (title: string, status: string) => {
       const response = await handleRequest(
         new Request("http://localhost:5173/api/admin/vehicles", {
@@ -557,19 +617,25 @@ describe("Worker API integration", () => {
       env,
     );
     const draftId = await create("Draft Private Vehicle", "draft");
+    const pendingId = await create("Pending Public Vehicle", "pending");
     const sold = await env.DB.prepare("SELECT slug FROM vehicles WHERE id=?")
       .bind(soldId)
       .first<{ slug: string }>();
     const draft = await env.DB.prepare("SELECT slug FROM vehicles WHERE id=?")
       .bind(draftId)
       .first<{ slug: string }>();
+    const pending = await env.DB.prepare("SELECT slug FROM vehicles WHERE id=?")
+      .bind(pendingId)
+      .first<{ slug: string }>();
     const sitemap = await handleRequest(
       new Request("http://localhost:5173/sitemap.xml"),
       env,
     );
     const xml = await sitemap.text();
-    expect(xml).toContain(`/inventory/${sold?.slug}`);
-    expect(xml).toContain(`/zh/inventory/${sold?.slug}`);
+    expect(xml).not.toContain(`/inventory/${sold?.slug}`);
+    expect(xml).not.toContain(`/zh/inventory/${sold?.slug}`);
+    expect(xml).toContain(`/inventory/${pending?.slug}`);
+    expect(xml).toContain(`/zh/inventory/${pending?.slug}`);
     expect(xml).toContain("/trade-sell");
     expect(xml).toContain("/zh/trade-sell");
     expect(xml).toContain('hreflang="zh-CN"');
